@@ -1,4 +1,5 @@
 import { markComplete } from "./shortcuts.mjs";
+import { habitsLine, importCheckins, parseCheckins } from "./widget.mjs";
 import {
   today,
   shift,
@@ -8,7 +9,8 @@ import {
   milestones,
 } from "./model.mjs";
 const $ = (s) => document.querySelector(s),
-  key = "daycount.streaks.v1";
+  key = "daycount.streaks.v1",
+  widgetKey = "daycount.widget.v1";
 let data = { version: 1, habits: [] },
   selected,
   month = today().slice(0, 7),
@@ -281,7 +283,8 @@ function dialog(title) {
   $("#formActions").replaceChildren();
   $("#formError").textContent = "";
   $("#editorForm").onsubmit = (e) => e.preventDefault();
-  $("#editor").showModal();
+  // Already open when one dialog leads to another, such as settings to widget setup.
+  if (!$("#editor").open) $("#editor").showModal();
 }
 function field(label, type, value = "") {
   const l = el("label", "", label),
@@ -453,6 +456,10 @@ $("#backup").onclick = () => {
       selected=h.id; render(); $("#editor").close(); notify("Category restored.");
     },"wide"));
   }
+  $("#fields").append(
+    el("h3", "", "Claude widget"),
+    button("Set up or sync the widget", widgetSetup, "wide"),
+  );
   const input = field(
     "Restore a JSON backup (replaces all categories)",
     "file",
@@ -549,6 +556,104 @@ function handleCheckinLink() {
 }
 window.addEventListener("hashchange",handleCheckinLink);
 handleCheckinLink();
+
+// The Daycount widget in the Claude app (see widget.mjs and claude-widget/).
+function readWidgetSeen() {
+  try {
+    return JSON.parse(localStorage.getItem(widgetKey))?.seen ?? {};
+  } catch {
+    return {};
+  }
+}
+function widgetSetup() {
+  dialog("Claude widget");
+  const { line, count, left } = habitsLine(data);
+  $("#fields").append(
+    el("p", "hint", "Check in from your Home Screen with the Daycount widget in the Claude app."),
+    el("h3", "", "Send your streaks to the widget"),
+  );
+  if (count) {
+    const output = field("Copy this, hold the widget, tap Edit Widget, and paste it into Habits", "text", line);
+    output.readOnly = true;
+    output.onclick = () => output.select();
+    const copy = button("Copy streaks", () => {
+      navigator.clipboard
+        .writeText(line)
+        .then(() => (copy.textContent = "✓ Copied"))
+        .catch(() => {
+          output.select();
+          $("#formError").textContent = "Select and copy the text above.";
+        });
+    }, "primary wide");
+    $("#fields").append(
+      copy,
+      el("p", "hint", `Only names and current streaks are included, no notes.${left ? ` The widget takes 100 characters, so ${left} ${left === 1 ? "category was" : "categories were"} left out.` : ""}`),
+    );
+  } else $("#fields").append(el("p", "hint", "Create a category first."));
+  $("#fields").append(
+    el("h3", "", "Bring in check-ins"),
+    el("p", "hint", "On the widget, tap Save to Daycount, or the ring on the medium size. It opens Daycount in your browser. If you use Daycount from a Home Screen icon, copy the check-ins there and paste them here, because the two keep separate records."),
+  );
+  const input = field("Check-ins copied from the browser", "text");
+  input.placeholder = "Paste here";
+  submit("Add check-ins", () => {
+    const text = input.value;
+    parseCheckins(text);
+    // After submit() has closed this dialog.
+    setTimeout(() => reviewCheckins(text));
+  });
+}
+// Names are easy to guess, so a link never changes records without a tap here.
+function reviewCheckins(text) {
+  const checkins = parseCheckins(text);
+  const run = () => {
+    if (storageBlocked)
+      throw Error("Saved records could not be loaded. Restore a backup first.");
+    // Read fresh storage: another tab may have saved since this one loaded.
+    const raw = localStorage.getItem(key);
+    const next = raw ? validate(JSON.parse(raw)) : { version: 1, habits: [] };
+    return { next, ...importCheckins(next, checkins, readWidgetSeen()) };
+  };
+  const { added, missing } = run();
+  if (!added.length && !missing.length) {
+    notify("Your widget check-ins are already here.");
+    return;
+  }
+  dialog(added.length ? "Add widget check-ins?" : "Not in this browser");
+  for (const { name, days } of added)
+    $("#fields").append(el("p", "", `${name}: ${days} ${days === 1 ? "day" : "days"}`));
+  if (missing.length) {
+    $("#fields").append(
+      el("p", "hint", `No category here is named ${missing.map((n) => `“${n}”`).join(", ")}. If you use Daycount from a Home Screen icon, copy the check-ins, open it there, and paste them under Backup & settings → Claude widget.`),
+    );
+    const copy = button("Copy check-ins", () => {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => (copy.textContent = "✓ Copied"))
+        .catch(() => ($("#formError").textContent = "The check-ins could not be copied."));
+    });
+    $("#formActions").append(copy);
+  }
+  if (added.length)
+    submit("Add check-ins", () => {
+      const { next, seen } = run();
+      save(next);
+      localStorage.setItem(widgetKey, JSON.stringify({ seen }));
+      notify("Your widget check-ins are saved.");
+    });
+}
+function handleWidgetLink() {
+  const text = location.hash;
+  if (!new URLSearchParams(text.slice(1)).has("widget")) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    reviewCheckins(text);
+  } catch (error) {
+    notify(error.message);
+  }
+}
+window.addEventListener("hashchange", handleWidgetLink);
+handleWidgetLink();
 
 document.addEventListener("click", event => {
   document.querySelectorAll(".category-menu[open]").forEach(menu => {

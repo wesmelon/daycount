@@ -1,4 +1,4 @@
-const CACHE = "daycount-streaks-v3";
+const CACHE = "daycount-streaks-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const ASSETS = [
   "./app.mjs",
   "./model.mjs",
   "./shortcuts.mjs",
+  "./widget.mjs",
   "./manifest.webmanifest",
   "./icon.svg",
   "./apple-touch-icon.png",

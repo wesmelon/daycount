@@ -483,3 +483,5 @@ textarea {
   text-align: left;
 }
 .category-menu-actions button:hover { background: #e8eedc; }
+
+#fields label + .wide { margin-top: 10px; }
