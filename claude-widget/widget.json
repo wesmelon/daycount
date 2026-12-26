@@ -1,0 +1,19 @@
+{"skill": "fdf2773c.d9a7432d", "harness": "1.1", 
+  "name": "Daycount",
+  "prompt": "Prepare my habit tracker github.com/wesmelon/daycount to also create a widget inside the Claude app: daily streaks that I can check in on",
+  "look": {
+    "level": 3,
+    "style": "Filling disc",
+    "idea": "Which habits are left today, and their streaks",
+    "hero": "What is left today beside a disc that fills; in small the next habit's streak",
+    "archetype": "level",
+    "palette": "clean green, white, lime for what is done",
+    "type": "system, rounded"
+  },
+  "hosts": [],
+  "location": false,
+  "input": true,
+  "settings": [],
+  "connector": null,
+  "updates": [{ "kind": "clock", "origin": "inferred", "every": 1440 }]
+}
